@@ -12,8 +12,9 @@ professional care.
 
 ```
 flora-medica/
-├── agent/            # Python FastAPI agent (DeepSeek + RAG + MCP + auth + OTel)
+├── agent/            # Python FastAPI agent and browser chat UI
 │   ├── app/          #   main.py, agent.py, llm.py, auth.py, observability.py
+│   │   ├── static/   #   browser chat interface
 │   │   ├── rag/      #   fastembed embeddings + pgvector store + ingestion
 │   │   └── mcp/      #   MCP client (calls tools) + MCP server (exposes the KB)
 │   ├── Dockerfile
@@ -186,6 +187,7 @@ does not guarantee retrieval quality.
 
 | Service | URL |
 | --- | --- |
+| Flora Medica chat | http://localhost:8080/ |
 | Agent API (Swagger) | http://localhost:8080/docs |
 | Agent readiness | http://localhost:8080/readyz |
 | Jaeger (traces) | http://localhost:16686 |
@@ -193,8 +195,10 @@ does not guarantee retrieval quality.
 | Grafana (local credentials: admin/admin) | http://localhost:3000 |
 | PostgreSQL from host | `localhost:5433` |
 
-The `/v1/chat` endpoint is a POST API, not a browser page. Use Swagger at
-`/docs` or send a POST request. Stop the services with `docker compose down`;
+The browser chat is served at `/` and displays citations returned by the API.
+Conversation history is kept in page memory only. Local Compose disables OIDC;
+before deploying the browser UI behind Cognito, connect its sign-in flow to the
+API's bearer-token authentication. Stop the services with `docker compose down`;
 use `docker compose down -v` only when you also want to delete the local
 database volume and its data.
 
