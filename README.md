@@ -17,7 +17,10 @@ flora-medica/
 │   └── requirements.txt
 ├── k8s/              # Deployment, SA (IRSA), RBAC, Ingress (ALB+Cognito), HPA…
 ├── observability/    # OpenTelemetry Collector
-├── terraform/        # VPC, EKS, IRSA, ECR, RDS(pgvector), Secrets, Cognito, Helm
+├── terraform/        # VPC, EKS, IRSA, ECR, RDS(pgvector), Secrets, Cognito, Helm, CI role
+├── local/            # prometheus + grafana config, e2e.sh smoke test
+├── docker-compose.yml# local end-to-end stack
+├── .github/workflows/# CI: lint, build, e2e, keyless ECR push
 └── README.md
 ```
 
@@ -144,7 +147,29 @@ curl -X POST https://<AGENT_HOSTNAME>/v1/chat \
 - **Dashboards:** Grafana (from kube-prometheus-stack).
   `kubectl -n observability port-forward svc/kube-prometheus-stack-grafana 3000:80`
 
-## Local development
+## Local end-to-end testing (docker-compose)
+
+The whole stack — Postgres+pgvector, the agent, Jaeger (traces), Prometheus and
+Grafana — runs locally with one command. Auth and MCP are disabled locally.
+
+```bash
+export DEEPSEEK_API_KEY=sk-your-key   # optional; /v1/chat only works with it
+docker compose up --build             # from the repo root
+./local/e2e.sh                        # waits for readiness, ingests the seed KB, runs a chat turn
+```
+
+| Service | URL |
+| --- | --- |
+| Agent API (Swagger) | http://localhost:8080/docs |
+| Jaeger (traces) | http://localhost:16686 |
+| Prometheus | http://localhost:9090 |
+| Grafana (admin/admin) | http://localhost:3000 |
+
+`./local/e2e.sh` verifies health, ingests `agent/data/sample_remedies.md`, lists
+the agent's MCP tools, and (if `DEEPSEEK_API_KEY` is set) runs a grounded chat
+turn. Tear down with `docker compose down -v`.
+
+### Run just the app (no containers)
 
 ```bash
 cd agent
@@ -154,7 +179,29 @@ cp .env.example .env            # OIDC_ENABLED=false, point PG_* at a local post
 docker run -d -e POSTGRES_PASSWORD=floramedica -e POSTGRES_USER=floramedica \
   -e POSTGRES_DB=floramedica -p 5432:5432 pgvector/pgvector:pg16
 uvicorn app.main:app --reload --port 8080
-# http://localhost:8080/docs
+```
+
+## CI/CD (GitHub Actions)
+
+`.github/workflows/ci.yml` runs on every push/PR:
+
+1. **lint** — `ruff`, `compileall`, and `terraform fmt -check`.
+2. **build-and-e2e** — builds the image, brings up the compose stack, and runs
+   `local/e2e.sh` (the chat step runs only if the `DEEPSEEK_API_KEY` secret exists).
+3. **push** — on `main` and `v*` tags, assumes an AWS role via **GitHub OIDC**
+   (keyless) and pushes the image to ECR as `:<sha>` and `:latest`.
+
+Enable the keyless push once:
+
+```bash
+# 1. Set github_repo = "owner/flora-medica" in terraform.tfvars, then:
+terraform -chdir=terraform apply
+terraform -chdir=terraform output cicd_role_arn
+# 2. In the GitHub repo add Actions *variables*:
+#      AWS_ROLE_ARN   = <cicd_role_arn>
+#      AWS_REGION     = <your region>
+#      ECR_REPOSITORY = flora-medica
+# 3. (optional) add Actions *secret* DEEPSEEK_API_KEY to exercise /v1/chat in CI.
 ```
 
 ## Cost note (free account)

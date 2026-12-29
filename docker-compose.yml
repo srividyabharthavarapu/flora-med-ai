@@ -1,0 +1,86 @@
+# Local end-to-end stack for the Flora Medica agent.
+#   docker compose up --build
+# Set DEEPSEEK_API_KEY in your shell (or a .env file next to this one) to enable
+# /v1/chat. /healthz, /readyz and /v1/ingest work without it.
+#
+# UIs:  agent http://localhost:8080/docs | Jaeger http://localhost:16686
+#       Prometheus http://localhost:9090 | Grafana http://localhost:3000 (admin/admin)
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: floramedica
+      POSTGRES_PASSWORD: floramedica
+      POSTGRES_DB: floramedica
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U floramedica -d floramedica"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686"   # Jaeger UI
+      - "4317:4317"     # OTLP gRPC (agent exports traces here)
+
+  agent:
+    build:
+      context: ./agent
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ENVIRONMENT: local
+      LOG_LEVEL: INFO
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_BASE_URL: https://api.deepseek.com
+      DEEPSEEK_MODEL: deepseek-chat
+      EMBEDDING_MODEL: BAAI/bge-small-en-v1.5
+      EMBEDDING_DIM: "384"
+      RAG_TOP_K: "4"
+      PG_HOST: db
+      PG_PORT: "5432"
+      PG_DATABASE: floramedica
+      PG_USER: floramedica
+      PG_PASSWORD: floramedica
+      PG_SSLMODE: disable
+      OIDC_ENABLED: "false"
+      MCP_ENABLED: "false"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+      OTEL_SERVICE_NAME: flora-medica
+      METRICS_ENABLED: "true"
+    ports:
+      - "8080:8080"
+
+  prometheus:
+    image: prom/prometheus:v3.0.1
+    volumes:
+      - ./local/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      - agent
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+    volumes:
+      - ./local/grafana-datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+
+volumes:
+  pgdata: {}

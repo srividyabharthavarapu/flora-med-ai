@@ -15,6 +15,10 @@ allowed_user_emails = [
   "bob@yourcompany.com",
 ]
 
+# Keyless CI: GitHub repo ("owner/name") allowed to push images to ECR.
+# Leave empty/omit to skip creating the GitHub OIDC provider + CI role.
+github_repo = "your-org/flora-medica"
+
 # Free-account tuning (optional overrides)
 # node_instance_types = ["t3.small"]
 # node_desired_size   = 2

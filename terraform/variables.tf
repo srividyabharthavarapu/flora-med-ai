@@ -86,3 +86,10 @@ variable "allowed_user_emails" {
   type    = list(string)
   default = []
 }
+
+# GitHub repo ("owner/name") allowed to assume the keyless CI role for ECR push.
+# Leave empty to skip creating the GitHub OIDC provider and CI role.
+variable "github_repo" {
+  type    = string
+  default = ""
+}
