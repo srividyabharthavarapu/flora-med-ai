@@ -1,0 +1,11 @@
+image:
+  repository: flora-medica
+  tag: kind
+  pullPolicy: IfNotPresent
+
+ingress:
+  enabled: true
+  className: nginx
+  host: localhost
+
+replicaCount: 1

@@ -11,8 +11,8 @@ acm_certificate_arn = "arn:aws:acm:us-east-1:123456789012:certificate/xxxxxxxx"
 
 # The few org members allowed to use the agent (invited into Cognito).
 allowed_user_emails = [
-  "alice@yourcompany.com",
-  "bob@yourcompany.com",
+  "srividya.bhr@gmail.com",
+  "srividyabharthavarapu@gmail.com",
 ]
 
 # Keyless CI: GitHub repo ("owner/name") allowed to push images to ECR.

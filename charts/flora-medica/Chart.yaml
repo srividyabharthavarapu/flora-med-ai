@@ -1,0 +1,6 @@
+apiVersion: v2
+name: flora-medica
+description: Local Helm chart for the Flora Medica agent, database, and chat UI
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

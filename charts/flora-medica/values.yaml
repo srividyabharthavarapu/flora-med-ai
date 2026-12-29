@@ -1,0 +1,51 @@
+replicaCount: 1
+
+image:
+  repository: flora-medica
+  tag: kind
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 80
+
+secretName: flora-medica-secrets
+
+config:
+  environment: local
+  logLevel: INFO
+  deepseekBaseUrl: https://api.deepseek.com
+  deepseekModel: deepseek-chat
+  embeddingModel: BAAI/bge-small-en-v1.5
+  embeddingDim: "384"
+  ragTopK: "4"
+  oidcEnabled: "false"
+  mcpEnabled: "false"
+  metricsEnabled: "true"
+
+postgres:
+  image: pgvector/pgvector:pg16
+  database: floramedica
+  username: floramedica
+  port: 5432
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+
+postgresResources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+ingress:
+  enabled: true
+  className: nginx
+  host: localhost

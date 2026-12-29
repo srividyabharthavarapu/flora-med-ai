@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "flora-medica.fullname" . }}-config
+  labels:
+    {{- include "flora-medica.labels" . | nindent 4 }}
+data:
+  ENVIRONMENT: {{ .Values.config.environment | quote }}
+  LOG_LEVEL: {{ .Values.config.logLevel | quote }}
+  DEEPSEEK_BASE_URL: {{ .Values.config.deepseekBaseUrl | quote }}
+  DEEPSEEK_MODEL: {{ .Values.config.deepseekModel | quote }}
+  EMBEDDING_MODEL: {{ .Values.config.embeddingModel | quote }}
+  EMBEDDING_DIM: {{ .Values.config.embeddingDim | quote }}
+  RAG_TOP_K: {{ .Values.config.ragTopK | quote }}
+  PG_HOST: {{ printf "%s-postgres" (include "flora-medica.fullname" .) | quote }}
+  PG_PORT: {{ .Values.postgres.port | quote }}
+  PG_DATABASE: {{ .Values.postgres.database | quote }}
+  PG_USER: {{ .Values.postgres.username | quote }}
+  PG_SSLMODE: "disable"
+  OIDC_ENABLED: {{ .Values.config.oidcEnabled | quote }}
+  MCP_ENABLED: {{ .Values.config.mcpEnabled | quote }}
+  OTEL_EXPORTER_OTLP_ENDPOINT: {{ printf "http://%s-jaeger:4317" (include "flora-medica.fullname" .) | quote }}
+  OTEL_SERVICE_NAME: "flora-medica"
+  METRICS_ENABLED: {{ .Values.config.metricsEnabled | quote }}
