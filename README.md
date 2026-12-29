@@ -1,11 +1,14 @@
-# Flora Medica — Flower-Based Medicine Agent
+# Flora Medica
 
-A production-shaped AI agent for a flower-based medicine app. It answers
-questions grounded in a curated knowledge base (RAG), can call external tools
-(MCP), reasons with the **DeepSeek** LLM, and runs as a pod on your own **Amazon
-EKS** cluster. Access is limited to a few named org members, identity is managed
-with **Cognito** (people) and **IRSA** (the agent), and it is fully observable
-with **Prometheus + Grafana + OpenTelemetry**.
+I built Flora Medica as a personal project to explore a source-grounded,
+flower-remedy information assistant. It combines retrieval-augmented generation
+(RAG), the Model Context Protocol (MCP), and the **DeepSeek** API, with a
+FastAPI service that can run locally or on **Amazon EKS**.
+
+The project also includes optional **Cognito** authentication, **IRSA** for
+workload identity, and observability with **Prometheus, Grafana, and OpenTelemetry**.
+It is an educational software project, not medical advice or a substitute for
+professional care.
 
 ```
 flora-medica/
@@ -44,21 +47,26 @@ flora-medica/
              └─────────────────────────────────────────┘
 ```
 
-## What I generated vs. what you run
+## What I built
 
-I generated all the code and infra-as-code. **You** run the AWS/`kubectl`
-commands below from a machine with your AWS credentials — I cannot provision
-live cloud resources or deploy running pods from here.
+I built the FastAPI agent, the RAG ingestion and retrieval path, the MCP
+integration, and the Terraform/Kubernetes deployment configuration. The AWS
+resources are not created automatically: deployment commands below run in your
+own AWS account and may incur charges.
 
-Prerequisites: `awscli`, `terraform` (>= 1.6), `kubectl`, `docker`, and
-(optionally) `kustomize`, all authenticated to your free AWS account.
+For local development, you need Docker with Compose v2. For AWS deployment,
+you also need AWS CLI credentials, Terraform (>= 1.6), `kubectl`, and a domain
+name with an ACM certificate in the target AWS region.
 
 ## 1. Provision infrastructure (Terraform)
 
 ```bash
 cd terraform
-cp terraform.tfvars.example terraform.tfvars   # fill in region, DeepSeek key, emails, hostname, ACM
+cp terraform.tfvars.example terraform.tfvars
+# Edit terraform.tfvars with your region, DeepSeek key, allowed emails,
+# hostname, and ACM certificate ARN. Never commit this file.
 terraform init
+terraform plan
 terraform apply
 ```
 
@@ -66,6 +74,11 @@ This creates: VPC, EKS cluster (with OIDC for IRSA), node group, ECR repo, RDS
 Postgres, Secrets Manager entries, the Cognito user pool + users, and the Helm
 add-ons (Load Balancer Controller, External Secrets Operator, kube-prometheus-stack,
 Tempo).
+
+The Terraform default EKS version is `1.35`. Check the current EKS version
+availability in your region before applying. Terraform state is local by
+default; configure a protected remote backend before collaborating or using
+this for production.
 
 Grab the outputs — you need them in the manifests:
 
@@ -147,27 +160,43 @@ curl -X POST https://<AGENT_HOSTNAME>/v1/chat \
 - **Dashboards:** Grafana (from kube-prometheus-stack).
   `kubectl -n observability port-forward svc/kube-prometheus-stack-grafana 3000:80`
 
-## Local end-to-end testing (docker-compose)
+## Run locally
 
-The whole stack — Postgres+pgvector, the agent, Jaeger (traces), Prometheus and
-Grafana — runs locally with one command. Auth and MCP are disabled locally.
+Docker Compose starts Postgres with pgvector, the agent, Jaeger, Prometheus,
+and Grafana. Local OIDC and outbound MCP servers are disabled.
 
 ```bash
-export DEEPSEEK_API_KEY=sk-your-key   # optional; /v1/chat only works with it
-docker compose up --build             # from the repo root
-./local/e2e.sh                        # waits for readiness, ingests the seed KB, runs a chat turn
+cd /path/to/flora-medica
+
+# Optional: enter the key at a hidden prompt to enable the chat test.
+# Omit these three lines to test readiness and ingestion without chat.
+read -rsp 'DeepSeek API key: ' DEEPSEEK_API_KEY
+printf '\n'
+export DEEPSEEK_API_KEY
+
+docker compose up --build -d
+./local/e2e.sh
 ```
+
+Run the commands in the same terminal so Compose and the smoke test can both
+read the exported key. The smoke test checks readiness, ingests the sample
+knowledge base, and makes a chat request when a key is set. Verify that a
+grounded chat response includes a citation; a successful HTTP response alone
+does not guarantee retrieval quality.
 
 | Service | URL |
 | --- | --- |
 | Agent API (Swagger) | http://localhost:8080/docs |
+| Agent readiness | http://localhost:8080/readyz |
 | Jaeger (traces) | http://localhost:16686 |
 | Prometheus | http://localhost:9090 |
-| Grafana (admin/admin) | http://localhost:3000 |
+| Grafana (local credentials: admin/admin) | http://localhost:3000 |
+| PostgreSQL from host | `localhost:5433` |
 
-`./local/e2e.sh` verifies health, ingests `agent/data/sample_remedies.md`, lists
-the agent's MCP tools, and (if `DEEPSEEK_API_KEY` is set) runs a grounded chat
-turn. Tear down with `docker compose down -v`.
+The `/v1/chat` endpoint is a POST API, not a browser page. Use Swagger at
+`/docs` or send a POST request. Stop the services with `docker compose down`;
+use `docker compose down -v` only when you also want to delete the local
+database volume and its data.
 
 ### Run just the app (no containers)
 
@@ -183,12 +212,13 @@ uvicorn app.main:app --reload --port 8080
 
 ## CI/CD (GitHub Actions)
 
-`.github/workflows/ci.yml` runs on every push/PR:
+`.github/workflows/ci.yml` runs checks on pushes and pull requests to `main` or
+`master`, and on `v*` tags:
 
 1. **lint** — `ruff`, `compileall`, and `terraform fmt -check`.
 2. **build-and-e2e** — builds the image, brings up the compose stack, and runs
    `local/e2e.sh` (the chat step runs only if the `DEEPSEEK_API_KEY` secret exists).
-3. **push** — on `main` and `v*` tags, assumes an AWS role via **GitHub OIDC**
+3. **push** — on `main`, `master`, and `v*` tags, assumes an AWS role via **GitHub OIDC**
    (keyless) and pushes the image to ECR as `:<sha>` and `:latest`.
 
 Enable the keyless push once:
@@ -204,11 +234,26 @@ terraform -chdir=terraform output cicd_role_arn
 # 3. (optional) add Actions *secret* DEEPSEEK_API_KEY to exercise /v1/chat in CI.
 ```
 
-## Cost note (free account)
+To publish this local repository, create an empty GitHub repository, add it as
+`origin`, then push your current branch:
 
-EKS control plane (~$0.10/hr), NAT gateway, and RDS run beyond the always-free
-tier. Defaults use a single NAT, `t3.small` nodes, and `db.t4g.micro` to keep
-costs low. Run `terraform destroy` when you are done experimenting.
+```bash
+git remote add origin https://github.com/<YOUR_GITHUB_USERNAME>/flora-medica.git
+git push -u origin master
+```
+
+Before pushing, check `git status` and confirm no `.env`, `terraform.tfvars`,
+Terraform state, or credentials are staged. The repository ignores those
+local files. Terraform's provider lock file is intentionally not ignored so
+you can commit it after running `terraform init`.
+
+## AWS cost
+
+EKS control plane, NAT Gateway, and RDS incur charges; this deployment is not
+covered by the AWS Free Tier. Defaults use a single NAT, `t3.small` nodes, and
+`db.t4g.micro` to limit—but not eliminate—costs. Review the Terraform plan and
+your AWS pricing before applying. Run `terraform destroy` when you are done
+experimenting.
 
 > Medical disclaimer: this app provides educational information about
 > flower-based remedies and is not a substitute for professional medical advice.

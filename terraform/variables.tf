@@ -15,7 +15,7 @@ variable "vpc_cidr" {
 
 variable "cluster_version" {
   type    = string
-  default = "1.31"
+  default = "1.35"
 }
 
 # Free-tier friendly defaults. t3.medium is NOT free-tier; t3.small is the

@@ -14,7 +14,7 @@ psycopg[binary]==3.2.3
 pgvector==0.3.6
 
 # --- MCP ---
-mcp==1.2.0
+mcp==1.9.4
 
 # --- Auth ---
 python-jose[cryptography]==3.3.0

@@ -4,8 +4,6 @@ This lets other MCP-aware clients (e.g. Cursor, Claude Desktop, another agent)
 query the flower-medicine knowledge base as a standard MCP tool. Mounted at
 `/mcp` on the FastAPI app.
 """
-from __future__ import annotations
-
 from mcp.server.fastmcp import FastMCP
 
 from ..rag import vectorstore

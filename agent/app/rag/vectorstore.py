@@ -17,6 +17,7 @@ from .embeddings import embed_documents, embed_query
 logger = logging.getLogger(__name__)
 
 _engine: AsyncEngine | None = None
+_IVFFLAT_LISTS = 100
 
 
 def get_engine() -> AsyncEngine:
@@ -51,7 +52,7 @@ async def init_schema() -> None:
         await conn.execute(
             text(
                 "CREATE INDEX IF NOT EXISTS documents_embedding_idx "
-                "ON documents USING ivfflat (embedding vector_cosine_ops) WITH (lists = 100)"
+                f"ON documents USING ivfflat (embedding vector_cosine_ops) WITH (lists = {_IVFFLAT_LISTS})"
             )
         )
     logger.info("pgvector schema ready")
@@ -77,7 +78,9 @@ async def add_documents(source: str, chunks: list[str]) -> int:
 async def similarity_search(query: str, top_k: int) -> list[dict]:
     vec = embed_query(query)
     engine = get_engine()
-    async with engine.connect() as conn:
+    async with engine.begin() as conn:
+        # Probe every list so small corpora don't return an empty approximate search.
+        await conn.execute(text(f"SET LOCAL ivfflat.probes = {_IVFFLAT_LISTS}"))
         result = await conn.execute(
             text(
                 "SELECT source, content, 1 - (embedding <=> :q) AS score "
