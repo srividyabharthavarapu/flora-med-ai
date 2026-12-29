@@ -1,0 +1,18 @@
+# Tells the Prometheus Operator (kube-prometheus-stack) to scrape the agent.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: flora-medica
+  namespace: flora-medica
+  labels:
+    release: kube-prometheus-stack
+spec:
+  namespaceSelector:
+    matchNames: ["flora-medica"]
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: flora-medica
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s

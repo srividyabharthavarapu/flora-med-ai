@@ -1,0 +1,21 @@
+# Copy to terraform.tfvars (gitignored) and fill in. NEVER commit real secrets.
+
+aws_region = "us-east-1"
+
+# Your DeepSeek API key (or export TF_VAR_deepseek_api_key instead).
+deepseek_api_key = "sk-your-deepseek-key"
+
+# Public hostname the agent will be served on (needs DNS + an ACM cert).
+agent_hostname      = "flora.yourcompany.com"
+acm_certificate_arn = "arn:aws:acm:us-east-1:123456789012:certificate/xxxxxxxx"
+
+# The few org members allowed to use the agent (invited into Cognito).
+allowed_user_emails = [
+  "alice@yourcompany.com",
+  "bob@yourcompany.com",
+]
+
+# Free-account tuning (optional overrides)
+# node_instance_types = ["t3.small"]
+# node_desired_size   = 2
+# rds_instance_class  = "db.t4g.micro"

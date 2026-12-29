@@ -1,0 +1,38 @@
+# Default-deny ingress, allow only from the ALB (via the namespace it runs in and
+# the kube-system LB controller) and from Prometheus for /metrics scraping.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: flora-medica-default-deny
+  namespace: flora-medica
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: flora-medica-allow
+  namespace: flora-medica
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: flora-medica
+  policyTypes: [Ingress]
+  ingress:
+    # Allow ALB target-group traffic (AWS LB Controller uses pod IPs; the ALB
+    # itself is outside the CNI, so allow the VPC CIDR on the app port).
+    - from:
+        - ipBlock:
+            cidr: 10.0.0.0/16
+      ports:
+        - protocol: TCP
+          port: 8080
+    # Allow Prometheus to scrape /metrics.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+      ports:
+        - protocol: TCP
+          port: 8080

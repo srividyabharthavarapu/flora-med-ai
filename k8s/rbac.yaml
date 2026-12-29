@@ -1,0 +1,25 @@
+# Least-privilege in-cluster identity: the agent only reads its own config/secret.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: flora-medica
+  namespace: flora-medica
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps", "secrets"]
+    resourceNames: ["flora-medica-config", "flora-medica-secret"]
+    verbs: ["get", "watch", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: flora-medica
+  namespace: flora-medica
+subjects:
+  - kind: ServiceAccount
+    name: flora-medica
+    namespace: flora-medica
+roleRef:
+  kind: Role
+  name: flora-medica
+  apiGroup: rbac.authorization.k8s.io

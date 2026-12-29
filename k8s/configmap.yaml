@@ -1,0 +1,38 @@
+# Non-secret configuration. Values marked <<< ... >>> come from terraform outputs.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: flora-medica-config
+  namespace: flora-medica
+data:
+  ENVIRONMENT: "production"
+  LOG_LEVEL: "INFO"
+
+  DEEPSEEK_BASE_URL: "https://api.deepseek.com"
+  DEEPSEEK_MODEL: "deepseek-chat"
+
+  EMBEDDING_MODEL: "BAAI/bge-small-en-v1.5"
+  EMBEDDING_DIM: "384"
+  RAG_TOP_K: "4"
+
+  # <<< terraform output: rds_address >>>
+  PG_HOST: "<RDS_ENDPOINT>"
+  PG_PORT: "5432"
+  PG_DATABASE: "floramedica"
+  PG_USER: "floramedica"
+  PG_SSLMODE: "require"
+
+  OIDC_ENABLED: "true"
+  # <<< terraform output: cognito_issuer / jwks / audience >>>
+  OIDC_ISSUER: "https://cognito-idp.<AWS_REGION>.amazonaws.com/<COGNITO_USER_POOL_ID>"
+  OIDC_JWKS_URL: "https://cognito-idp.<AWS_REGION>.amazonaws.com/<COGNITO_USER_POOL_ID>/.well-known/jwks.json"
+  OIDC_AUDIENCE: "<COGNITO_APP_CLIENT_ID>"
+  OIDC_ALLOWED_GROUPS: "flora-users"
+
+  MCP_ENABLED: "true"
+  # Comma-separated remote MCP servers the agent may call for tools.
+  MCP_SERVER_URLS: ""
+
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector.observability:4317"
+  OTEL_SERVICE_NAME: "flora-medica"
+  METRICS_ENABLED: "true"
